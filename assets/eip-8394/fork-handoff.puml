@@ -2,20 +2,38 @@
 skinparam monochrome true
 hide footbox
 participant "Execution layer" as EL
-participant "EIP-8483 contract" as Reg
-participant "EIP-8394 contract" as Dep
+participant "EIP-8483 validator and builder queues" as Queue
+participant "System Registry" as Registry
+participant "Deposit contract" as Dep
 participant "Consensus layer" as CL
-group H* through Izar's parent block
- EL -> Reg: Drain validator registration requests
- Reg --> EL: Registration records
- EL -> Dep: Record forwarded public keys
- EL -> CL: Forward registrations
- note right of Dep: Funding and preregistration stay inhibited
+EL -> Registry: Deploy before H*/Bogota
+group H*/Bogota coverage starts at the first EIP-8483 dequeue
+ EL -> Registry: SYSTEM explicitly grants coverage writer
+ loop Each coverage block
+  EL -> Queue: Checked validator dequeue
+  Queue --> EL: Original validator batch
+  EL -> Registry: SYSTEM marks validator keys spent\nunder validator domain, excluding consolidations
+  EL -> CL: Forward validator batch unchanged
+  EL -> Queue: Checked builder dequeue
+  Queue --> EL: Original builder batch
+  EL -> Registry: SYSTEM marks builder keys spent\nunder distinct builder domain
+  EL -> CL: Forward builder batch unchanged
+ end
+ note right of Dep: New deposit account absent
 end
-group Izar block
- note over EL,Reg: EIP-8483 validator forwarding stops
- note over EL,CL: Stop forwarding and reject EIP-6110 deposit requests
- EL -> Dep: End-of-block call clears inhibitor
+group I* in the following EL fork
+ EL -> EL: Check linked EL parent
+ EL -> Dep: Deploy inhibited before user transactions
+ note over EL,CL: Stop legacy deposit extraction and both PQ dequeues\nReject retired types for new payloads
+ note over Queue: No final drain or inhibit\nLegacy calls may still retain payments
+ CL -> CL: Full Heze parent keeps original root and both PQ lists\nEmpty parent requires empty requests
+ note over EL,Dep: Credential deposit admission still inhibited
+ note over EL,Registry: Use recorded spend entries\nNo I* reconciliation or backfill
+ opt No remaining approved SYSTEM write path
+  EL -> Registry: Revoke temporary SYSTEM writer grant
+ end
+ EL -> Registry: Ensure deposit writer grant by checked call
+ EL -> Dep: Checked SYSTEM 0x08 enables admission and resets counters
 end
-note over EL,Dep: Funding and preregistration open in the next block
+note over EL,Dep: Admission opens at I*+1
 @enduml

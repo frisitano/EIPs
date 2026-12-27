@@ -3,23 +3,34 @@ skinparam monochrome true
 hide footbox
 participant "Operator or funder" as Funder
 participant "Deposit contract" as Dep
+participant "System Registry" as Registry
 participant "Execution layer" as EL
 participant "Consensus layer" as CL
 opt Preregister before funding
- Funder -> Dep: Signed settings and proof
- Dep -> Dep: Verify proof and store commitment
+ Funder -> Dep: Validator configuration and proof
+ Dep -> Registry: Read unused key
+ Dep -> Dep: Verify proof
+ Dep -> Registry: Store pending commitment
+ Dep --> EL: ValidatorPreregistered event
 end
 alt Direct deposit or finalization
  Funder -> Dep: Deposit record and principal\nProof for direct deposit only
- Dep -> Dep: Verify proof or compare commitment
- Dep -> Dep: Mark key occupied and increment deposit count
- Dep --> EL: Deposit log
+ Dep -> Dep: Check payment and deposit cap
+ Dep -> Registry: Read unused or pending key
+ Dep -> Dep: Verify direct proof or match pending digest
+ Dep -> Registry: Write occupied
+ Dep -> Dep: Increment deposit count
+ Dep --> EL: Anonymous 129-byte log with tag 0x00
 else Top-up
  Funder -> Dep: Public key and principal
- Dep -> Dep: Check occupied key, payment and top-up cap
+ Dep -> Dep: Check payment and top-up cap
+ Dep -> Registry: Read occupied key
  Dep -> Dep: Increment top-up count
- Dep --> EL: Top-up log
+ Dep --> EL: Anonymous 49-byte log with tag 0x01
 end
-EL -> CL: Two request lists derived from transaction logs
-CL -> CL: Enqueue deposits before top-ups
+EL -> EL: Skip logs with topics\nExtract funding logs, check caps and omit empty types
+EL -> Dep: Checked SYSTEM reset with empty calldata
+EL -> CL: One sorted batch per nonempty type
+CL -> CL: Enqueue deposits, then top-ups\nfor existing validators only
+note over Dep,CL: For an unknown top-up key, principal stays on EL\nwithout CL credit or refund
 @enduml

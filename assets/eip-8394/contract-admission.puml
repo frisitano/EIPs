@@ -1,44 +1,46 @@
-@startuml
-skinparam monochrome true
-start
-:Check calldata and inhibitor;
-:Check payment and cap for funding calls;
-if (Admission checks pass?) then (yes)
-  switch (Call)
-  case (Deposit)
-    if (Key unused and proof valid?) then (yes)
-      :Mark key occupied;
-      :Count and emit deposit;
-    else (no)
-      :Revert;
-      stop
-    endif
-  case (Preregister)
-    if (Key unused, commitment valid, and proof valid?) then (yes)
-      :Store message commitment;
-    else (no)
-      :Revert;
-      stop
-    endif
-  case (Finalize)
-    if (Stored commitment matches?) then (yes)
-      :Mark key occupied;
-      :Count and emit deposit;
-    else (no)
-      :Revert;
-      stop
-    endif
-  case (Top-up)
-    if (Key occupied?) then (yes)
-      :Count and emit top-up;
-    else (no)
-      :Revert;
-      stop
-    endif
-  endswitch
-else (no)
-  :Revert;
-  stop
-endif
-stop
-@enduml
+@startdot
+// Render the DOT block with Graphviz: sed '1d;$d' contract-admission.puml | dot -Tsvg
+digraph ContractAdmission {
+    graph [bgcolor="white", pad=0.08, nodesep=0.16, ranksep=0.27]
+    node [shape=box, style="rounded,filled", fillcolor="#f6f8fa",
+          color="#697482", fontcolor="#172331", fontname="Helvetica", fontsize=14,
+          margin="0.12,0.08"]
+    edge [color="#697482", arrowsize=0.65]
+
+    admission [label="Check calldata and inhibitor\nFunding: exact payment and path cap · Preregister: zero value"]
+    read [label="STATICCALL getValue(key)\nRequire success and 32 bytes", fillcolor="#edf4fb"]
+    reject [label="Revert\nAny failed check or registry call", fillcolor="#fff0ed", color="#a64c3b"]
+
+    node [height=0.72]
+    deposit [group="deposit", label="Deposit\nUnused key · valid proof"]
+    preregister [group="preregister", label="Preregister\nUnused key · valid proof\nCommitment > 1"]
+    finalize [group="finalize", label="Finalize\nPending word > 1\nMatches config digest"]
+    topup [group="topup", label="Top-up\nRegistry word = 1"]
+
+    node [height=0.40]
+    deposit_write [group="deposit", label="Write word 1"]
+    preregister_write [group="preregister", label="Write commitment"]
+    finalize_write [group="finalize", label="Write word 1"]
+    topup_no_write [group="topup", label="No registry write"]
+
+    deposit_done [group="deposit", label="Count and emit\ndeposit", fillcolor="#edf6f0"]
+    preregister_done [group="preregister", label="Emit event\nNo cap used", fillcolor="#edf6f0"]
+    finalize_done [group="finalize", label="Count and emit\ndeposit", fillcolor="#edf6f0"]
+    topup_done [group="topup", label="Count and emit\ntop-up", fillcolor="#edf6f0"]
+
+    write_rule [shape=plaintext, style="", label="Writes: require setValue success and an empty return before counting or emitting."]
+
+    admission -> read
+    {rank=same; read; reject}
+    read -> reject [style=dashed, color="#a64c3b", constraint=false]
+    read -> {deposit preregister finalize topup}
+    {rank=same; deposit; preregister; finalize; topup}
+    deposit -> deposit_write -> deposit_done
+    preregister -> preregister_write -> preregister_done
+    finalize -> finalize_write -> finalize_done
+    topup -> topup_no_write -> topup_done
+    {rank=same; deposit_write; preregister_write; finalize_write; topup_no_write}
+    {rank=same; deposit_done; preregister_done; finalize_done; topup_done}
+    {deposit_done preregister_done finalize_done topup_done} -> write_rule [style=invis]
+}
+@enddot
