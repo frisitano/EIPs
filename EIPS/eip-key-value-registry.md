@@ -122,22 +122,21 @@ success and the exact output size (32 bytes for reads and zero for writes and
 grants). A failed required fork call invalidates the block and rolls back the
 transition.
 
-![Registry-only coverage begins at H*/Bogota. The next fork installs the inhibited deposit at I* and opens funding at I*+1.](../assets/eip-8394/fork-handoff.svg)
+#### EIP-8483 coverage at H*/Bogota
 
-- **H*/Bogota.** Coverage starts at the first [EIP-8483](./eip-8483.md) dequeue. Grant
-  `SYSTEM_ADDRESS` write access. Mark every forwarded validator and builder PQ key
-  spent with word one under its own application domain. Validator consolidations
-  supply no PQ key. Forward the original FIFO records unchanged. The deposit
-  account is absent.
-- **I*.** Install the new deposit system contract inhibited before transactions.
-  Stop legacy deposit extraction and both PQ registration dequeues. Use the
-  recorded spend entries without EL reconciliation or backfill. Revoke the
-  temporary SYSTEM grant unless still needed, grant the deposit address write
-  access, and enable at end-I*. Admission starts at I*+1.
+In the coverage schedule, H*/Bogota is the first
+[EIP-8483](./eip-8483.md) dequeue. Grant `SYSTEM_ADDRESS` write access
+before coverage begins. At each checked dequeue, record every forwarded
+validator or builder PQ key as spent with word one under its role's
+application domain. A validator consolidation supplies no PQ key.
+Forward the original records in FIFO order. Spending records forwarding
+regardless of CL acceptance.
 
-The [EIP-8394 fork transition](./eip-8394.md#fork-transition) defines the role
-keys, history assumptions, parent checks and rollback. The role domains are
-application inputs. The registry uses the same slot derivation for all callers.
+Coverage needs only the deployed registry and the SYSTEM writer grant.
+It can begin before any consuming contract is deployed. The role domains
+are application inputs and use the same registry slot derivation as any
+other caller. See [EIP-8394](./eip-8394.md#fork-transition) for the
+application-level key derivation and consumer transition.
 
 #### Replacing a writer
 
