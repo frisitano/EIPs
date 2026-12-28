@@ -7,8 +7,9 @@ participant "System Registry" as Registry
 participant "Deposit contract" as Dep
 participant "Consensus layer" as CL
 EL -> Registry: Deploy before H*/Bogota
+EL -> Registry: Establish SYSTEM write grant before H*
 group H*/Bogota coverage starts at the first EIP-8483 dequeue
- EL -> Registry: SYSTEM explicitly grants coverage writer
+ EL -> EL: Verify registry, verifier and SYSTEM grant\nin parent state
  loop Each coverage block
   EL -> Queue: Checked validator dequeue
   Queue --> EL: Original validator batch
@@ -21,17 +22,15 @@ group H*/Bogota coverage starts at the first EIP-8483 dequeue
  end
  note right of Dep: New deposit account absent
 end
-group I* in the following EL fork
- EL -> EL: Check linked EL parent
- EL -> Dep: Deploy inhibited before user transactions
+group Scheduled I*/Izar reference transition
+ EL -> EL: Select Izar by schedule\nand validate the linked Bogota parent
+ EL -> Dep: Allocate inhibited with zero counters\nbefore user transactions
  note over EL,CL: Stop legacy deposit extraction and both PQ dequeues\nReject retired types for new payloads
  note over Queue: No final drain or inhibit\nLegacy calls may still retain payments
- CL -> CL: Full Heze parent keeps original root and both PQ lists\nEmpty parent requires empty requests
+ CL -> CL: Verify full Heze root with all retired lists\nCurrent draft: skip retired lists during application\nEmpty parent requires empty requests
  note over EL,Dep: Credential deposit admission still inhibited
  note over EL,Registry: Use recorded spend entries\nNo I* reconciliation or backfill
- opt No remaining approved SYSTEM write path
-  EL -> Registry: Revoke temporary SYSTEM writer grant
- end
+ EL -> Registry: Revoke temporary SYSTEM writer grant
  EL -> Registry: Ensure deposit writer grant by checked call
  EL -> Dep: Checked SYSTEM 0x08 enables admission and resets counters
 end

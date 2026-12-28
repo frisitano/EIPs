@@ -1,0 +1,21 @@
+@startuml
+skinparam monochrome true
+hide footbox
+participant Funder
+participant "Deposit contract" as Dep
+participant "System Registry" as Registry
+participant "Execution layer" as EL
+participant "Consensus layer" as CL
+Funder -> Dep: Builder deposit (operation 0x09) and principal
+Dep -> Dep: Check open admission, payment and builder cap
+Dep -> Registry: Checked read of builder registry word
+Dep -> Dep: Require zero and verify role-bound proof
+Dep -> Registry: Checked write of word one
+Dep -> Dep: Increment builder counter (slot 3)
+Dep --> EL: Anonymous 69-byte log including tag 0x02
+EL -> EL: Extract 68-byte records in receipt order
+EL -> CL: Nonempty batch under provisional type 0x0b
+CL -> CL: Verify parent request commitment
+CL -> CL: Apply fresh builder onboarding
+note over EL,CL: Offline reference candidate with provisional assignments
+@enduml
